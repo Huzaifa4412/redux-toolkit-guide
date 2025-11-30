@@ -308,3 +308,384 @@ export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector;
 - SSR: `next-redux-wrapper`
 - Persist state: `redux-persist`
 - Advanced patterns: selectors, RTK Query, custom hooks
+
+# 🚀 Redux Toolkit + TypeScript Basic Setup
+
+A clean, production-ready Redux Toolkit setup using **React + TypeScript**.  
+Includes:
+
+- `store.ts`
+- `todoSlice.ts`
+- Typed Hooks (`useAppDispatch`, `useAppSelector`)
+- Provider setup
+- Component usage example
+
+---
+
+## 📁 `store.ts`
+
+```ts
+import { configureStore } from "@reduxjs/toolkit";
+import todoReducer from "./todoSlice";
+
+export const store = configureStore({
+  reducer: {
+    todo: todoReducer,
+  },
+});
+
+export type RootState = ReturnType<typeof store.getState>;
+export type AppDispatch = typeof store.dispatch;
+```
+
+---
+
+## 📁 `hooks.ts — Typed Hooks`
+
+``` ts
+import { TypedUseSelectorHook, useDispatch, useSelector } from "react-redux";
+import type { RootState, AppDispatch } from "./store";
+
+export const useAppDispatch = () => useDispatch<AppDispatch>();
+export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector; 
+```
+
+---
+
+## 📁 `todoSlice.ts`
+
+``` ts
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+
+export interface Task {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+interface TodoState {
+  tasks: Task[];
+}
+
+const initialState: TodoState = {
+  tasks: [],
+};
+
+export const todoSlice = createSlice({
+  name: "todo",
+  initialState,
+  reducers: {
+    addTask: (state, action: PayloadAction<string>) => {
+      state.tasks.push({
+        id: crypto.randomUUID(),
+        title: action.payload,
+        completed: false,
+      });
+    },
+
+    toggleTask: (state, action: PayloadAction<string>) => {
+      const task = state.tasks.find(t => t.id === action.payload);
+      if (task) task.completed = !task.completed;
+    },
+
+    deleteTask: (state, action: PayloadAction<string>) => {
+      state.tasks = state.tasks.filter(t => t.id !== action.payload);
+    },
+  },
+});
+
+
+export const { addTask, toggleTask, deleteTask } = todoSlice.actions;
+export default todoSlice.reducer;
+
+```
+
+---
+
+## 📁 main.tsx / index.tsx
+
+``` tsx
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { Provider } from "react-redux";
+import { store } from "./store";
+import App from "./App";
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <Provider store={store}>
+    <App />
+  </Provider>
+);
+
+```
+
+---
+
+## 📁 Using Redux in a Component (Todo.tsx)
+
+```tsx
+import { useState } from "react";
+import { useAppDispatch, useAppSelector } from "./hooks";
+import { addTask, toggleTask, deleteTask } from "./todoSlice";
+
+export default function Todo() {
+  const [text, setText] = useState("");
+
+  const tasks = useAppSelector(state => state.todo.tasks);
+  const dispatch = useAppDispatch();
+
+  const handleAdd = () => {
+    if (text.trim()) {
+      dispatch(addTask(text));
+      setText("");
+    }
+  };
+
+  return (
+    <div>
+      <h1>Todo App</h1>
+
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Add task"
+      />
+      <button onClick={handleAdd}>Add</button>
+
+      <ul>
+        {tasks.map(task => (
+          <li key={task.id}>
+            <span
+              onClick={() => dispatch(toggleTask(task.id))}
+              style={{
+                textDecoration: task.completed ? "line-through" : "none",
+                cursor: "pointer"
+              }}
+            >
+              {task.title}
+            </span>
+            <button onClick={() => dispatch(deleteTask(task.id))}>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+```
+
+---
+
+# 🔐 Redux Persist Setup (React + Redux Toolkit + TypeScript)
+
+Redux-Persist allows your Redux state to stay saved even after page reload.  
+This guide shows a **proper, fully–typed setup** using:
+
+- Redux Toolkit
+- TypeScript
+- redux-persist
+- LocalStorage
+- PersistGate
+
+---
+
+# 📦 Installation
+
+```bash
+npm install redux-persist
+Or:
+yarn add redux-persist
+```
+
+# 📁 store.ts — Persisted Store Setup
+
+```ts
+// store.ts
+import { configureStore, combineReducers } from "@reduxjs/toolkit";
+import todoReducer from "./todoSlice";
+
+import storage from "redux-persist/lib/storage"; // defaults to localStorage
+import {
+  persistReducer,
+  persistStore,
+  FLUSH,
+  REHYDRATE,
+  PAUSE,
+  PERSIST,
+  PURGE,
+  REGISTER,
+} from "redux-persist";
+
+const rootPersistConfig = {
+  key: "root",
+  storage,
+  whitelist: ["todo"], // slices you want to persist
+};
+
+const rootReducer = combineReducers({
+  todo: todoReducer,
+});
+
+const persistedReducer = persistReducer(rootPersistConfig, rootReducer);
+
+export const store = configureStore({
+  reducer: persistedReducer,
+
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      serializableCheck: {
+        ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
+      },
+    }),
+});
+
+// Persistor object
+export const persistor = persistStore(store);
+
+// Types
+export type RootState = ReturnType<typeof store.getState>;
+export type AppDispatch = typeof store.dispatch;
+```
+
+# 📁 main.tsx / index.tsx
+
+Wrap your app with PersistGate.
+
+```tsx
+// main.tsx
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { Provider } from "react-redux";
+import { store, persistor } from "./store";
+import App from "./App";
+
+import { PersistGate } from "redux-persist/integration/react";
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <Provider store={store}>
+    <PersistGate loading={<p>Loading...</p>} persistor={persistor}>
+      <App />
+    </PersistGate>
+  </Provider>
+);
+```
+
+# 📁   todoSlice.ts (Example Slice)
+
+```ts
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+
+export interface Task {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+interface TodoState {
+  tasks: Task[];
+}
+
+const initialState: TodoState = {
+  tasks: [],
+};
+
+export const todoSlice = createSlice({
+  name: "todo",
+  initialState,
+  reducers: {
+    addTask: (state, action: PayloadAction<string>) => {
+      state.tasks.push({
+        id: crypto.randomUUID(),
+        title: action.payload,
+        completed: false,
+      });
+    },
+
+    toggleTask: (state, action: PayloadAction<string>) => {
+      const task = state.tasks.find((t) => t.id === action.payload);
+      if (task) task.completed = !task.completed;
+    },
+
+    deleteTask: (state, action: PayloadAction<string>) => {
+      state.tasks = state.tasks.filter((t) => t.id !== action.payload);
+    },
+  },
+});
+
+export const { addTask, toggleTask, deleteTask } = todoSlice.actions;
+export default todoSlice.reducer; 
+```
+
+# 📁 Using the persisted store inside a component
+
+```tsx
+// Todo.tsx
+import { useState } from "react";
+import { useAppDispatch, useAppSelector } from "./hooks";
+import { addTask, toggleTask, deleteTask } from "./todoSlice";
+
+export default function Todo() {
+  const [text, setText] = useState("");
+
+  const tasks = useAppSelector((state) => state.todo.tasks);
+  const dispatch = useAppDispatch();
+
+  return (
+    <div>
+      <h2>Todo App (Persisted)</h2>
+
+      <input
+        placeholder="Add task"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+
+      <button onClick={() => dispatch(addTask(text))}>Add</button>
+
+      <ul>
+        {tasks.map((t) => (
+          <li key={t.id}>
+            <span
+              onClick={() => dispatch(toggleTask(t.id))}
+              style={{
+                textDecoration: t.completed ? "line-through" : "none",
+                cursor: "pointer",
+              }}
+            >
+              {t.title}
+            </span>
+
+            <button onClick={() => dispatch(deleteTask(t.id))}>Delete</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+```
+
+# ❓ Optional: Clear LocalStorage Programmatically
+
+```ts
+import { persistor } from "./store";
+
+persistor.purge(); // Clears persisted data
+```
+
+## Example
+
+``` tsx
+import { persistor } from "./store";
+
+function Settings() {
+  return (
+    <button onClick={() => persistor.purge()}>
+      Clear All Saved Data
+    </button>
+  );
+}
+
+export default Settings;
+```
