@@ -1,5 +1,6 @@
 import { createSlice, nanoid, type PayloadAction } from "@reduxjs/toolkit";
 import type { Category, Task } from "../../types";
+import { toast } from "react-toastify";
 
 interface todoState {
     tasks: Task[],
@@ -35,22 +36,27 @@ export const todoSlice = createSlice({
                 completed: false
             }
             state.tasks.push(newTask)
+            toast.success("Task Added Successfully")
             },
         delTask: ((state, action: PayloadAction<string>) => {
             state.tasks = state.tasks.filter((task) => task.id !== action.payload)
+            toast.error("Task Deleted Successfully")
         }),
         toggleComplete: ((state, action: PayloadAction<string>) => {
             state.tasks = state.tasks.map((task) => task.id === action.payload ? {...task, completed: !task.completed} : task)
+            toast.info("Task Toggled Successfully")
         }),
         editTask: ((state, action: PayloadAction<Partial<Task>>) => {
             state.tasks = state.tasks.map((task) => task.id === action.payload.id ? {...task, ...action.payload} : task)
-            
+            toast.success("Task Edited Successfully")
         }),
         addCategory: ((state, action: PayloadAction<Category>) => {
             state.categories.push(action.payload)
+            toast.success("Category Added Successfully")
         }),
         setFilterBy: ((state, action: PayloadAction<string>) => {
             state.filterBy = action.payload
+            toast.success("Filter tasks Successfully")
         })
 
     }
